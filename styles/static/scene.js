@@ -160,9 +160,15 @@ function buildGraph(posts, rand) {
   }
 
   let THREE;
-  try {
-    THREE = await import('./vendor/three.module.min.js');
-  } catch {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      THREE = await import(attempt === 0 ? './vendor/three.module.min.js' : `./vendor/three.module.min.js?r=${attempt}`);
+      break;
+    } catch {
+      if (attempt < 2) await new Promise((r) => setTimeout(r, 350 * (attempt + 1)));
+    }
+  }
+  if (!THREE) {
     root.dataset.scene = 'module-failed';
     return;
   }

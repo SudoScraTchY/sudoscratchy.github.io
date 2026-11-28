@@ -530,17 +530,39 @@ const $$ = (s, c = document) => [...c.querySelectorAll(s)];
     }
   };
 
+  const loadScript = (src) => new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = () => resolve();
+    s.onerror = () => { s.remove(); reject(new Error('library failed to load')); };
+    document.head.appendChild(s);
+  });
+
   const boot = async () => {
-    try {
-      await new Promise((resolve, reject) => {
-        const s = document.createElement('script');
-        s.src = `${document.documentElement.getAttribute('data-base') || ''}/assets/vendor/mermaid.min.js`;
-        s.onload = resolve;
-        s.onerror = () => reject(new Error('library failed to load'));
-        document.head.appendChild(s);
-      });
-    } catch (err) {
-      blocks.forEach((el) => fail(el, err.message));
+    const base = document.documentElement.getAttribute('data-base') || '';
+    const localSrc = `${base}/assets/vendor/mermaid.min.js`;
+    const sources = [
+      localSrc,
+      `${localSrc}?r=1`,
+      `${localSrc}?r=2`,
+      'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js',
+    ];
+    let loaded = false;
+    let lastErr = null;
+    for (let i = 0; i < sources.length; i++) {
+      try {
+        await loadScript(sources[i]);
+        if (window.mermaid && typeof window.mermaid.initialize === 'function') {
+          loaded = true;
+          break;
+        }
+      } catch (err) {
+        lastErr = err;
+        await new Promise((r) => window.setTimeout(r, 400 * (i + 1)));
+      }
+    }
+    if (!loaded) {
+      blocks.forEach((el) => fail(el, (lastErr && lastErr.message) || 'library failed to load'));
       return;
     }
 
