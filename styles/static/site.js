@@ -10,6 +10,35 @@ const $ = (s, c = document) => c.querySelector(s);
 const $$ = (s, c = document) => [...c.querySelectorAll(s)];
 
 /* ==================================================================== *
+ *  THEME TOGGLE (light / dark)
+ * ==================================================================== */
+(() => {
+  const root = document.documentElement;
+  const meta = $('meta[name="theme-color"]');
+  const apply = (theme, persist = false) => {
+    const t = theme === 'dark' ? 'dark' : 'light';
+    root.setAttribute('data-theme', t);
+    if (meta) meta.setAttribute('content', t === 'dark' ? '#06070d' : '#f5f7fb');
+    if (persist) {
+      try { localStorage.setItem('sb-site-theme', t); } catch { /* ignore */ }
+    }
+    $$('[data-theme-toggle]').forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(t === 'dark'));
+      btn.setAttribute('title', t === 'dark' ? 'switch to light theme' : 'switch to dark theme');
+    });
+    window.dispatchEvent(new CustomEvent('sb:theme-change', { detail: { theme: t } }));
+  };
+
+  apply(root.getAttribute('data-theme') || 'light', false);
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-theme-toggle]');
+    if (!btn) return;
+    const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    apply(next, true);
+  });
+})();
+
+/* ==================================================================== *
  *  COMMAND PALETTE
  * ==================================================================== */
 (() => {
@@ -273,22 +302,175 @@ const $$ = (s, c = document) => [...c.querySelectorAll(s)];
 
 /* ==================================================================== *
  *  MERMAID DIAGRAMS
- *  The markdown pipeline rewrites ```mermaid fences into <pre class="mermaid">
- *  so the source survives generation even if this script never runs. Here we
- *  upgrade those blocks in place: library loaded only when a diagram exists,
- *  theme colours read from the same CSS tokens the page uses, and an honest
- *  failure path that leaves the source visible instead of a broken box.
+ *  Solid-hex palettes for both Dark and Light themes (Mermaid's internal
+ *  color math fails on space-separated CSS Color 4 `rgb(r g b / a)`).
+ *  Preserves raw source in data-mermaid-src so theme switches re-render cleanly.
  * ==================================================================== */
 (() => {
   const blocks = $$('pre.mermaid');
   if (!blocks.length) return;
 
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  blocks.forEach((el) => {
+    if (!el.dataset.mermaidSrc) el.dataset.mermaidSrc = el.textContent || '';
+  });
+
   const css = getComputedStyle(document.documentElement);
-  const token = (name, fallback) => (css.getPropertyValue(name) || '').trim() || fallback;
+  const family = (css.getPropertyValue('--family-sans') || '').trim() || 'system-ui, sans-serif';
+
+  const palettes = {
+    dark: {
+      darkMode: true,
+      background: '#0e1120',
+      primaryColor: '#1a2244',
+      primaryTextColor: '#e9ecf5',
+      primaryBorderColor: '#57c5c6',
+      secondaryColor: '#142634',
+      secondaryTextColor: '#e9ecf5',
+      secondaryBorderColor: '#8fe3e3',
+      tertiaryColor: '#1e1b2e',
+      tertiaryTextColor: '#cbd2e6',
+      tertiaryBorderColor: '#4a5cff',
+      lineColor: '#57c5c6',
+      textColor: '#e9ecf5',
+      edgeLabelBackground: '#0e1120',
+      clusterBkg: '#0a0d1a',
+      clusterBorder: '#2c3558',
+      titleColor: '#e9ecf5',
+      sectionBkgColor: '#141830',
+      sectionBkgColor2: '#0e1120',
+      altSectionBkgColor: '#0e1120',
+      sectionBkgColorDark: '#141830',
+      actorBkg: '#141830',
+      actorBorder: '#57c5c6',
+      actorTextColor: '#e9ecf5',
+      actorLineColor: '#3a4262',
+      signalColor: '#e9ecf5',
+      signalTextColor: '#e9ecf5',
+      labelBoxBkgColor: '#141830',
+      labelBoxBorderColor: '#57c5c6',
+      labelTextColor: '#e9ecf5',
+      loopTextColor: '#e9ecf5',
+      activationBkgColor: '#1a2244',
+      activationBorderColor: '#57c5c6',
+      noteBkgColor: '#2a2010',
+      noteTextColor: '#fde6b8',
+      noteBorderColor: '#f5a524',
+      sequenceNumberColor: '#06070d',
+      gridColor: '#2c3558',
+      doneTaskBkgColor: '#141830',
+      doneTaskBorderColor: '#3a4262',
+      activeTaskBkgColor: '#1a2244',
+      activeTaskBorderColor: '#57c5c6',
+      taskBkgColor: '#1a2244',
+      taskBorderColor: '#57c5c6',
+      taskTextColor: '#e9ecf5',
+      taskTextOutsideColor: '#98a0bd',
+      taskTextDarkColor: '#e9ecf5',
+      taskTextLightColor: '#e9ecf5',
+      taskTextClickableColor: '#8fe3e3',
+      todayLineColor: '#f5a524',
+      critBkgColor: '#ff6b5e',
+      critBorderColor: '#ff6b5e',
+      pie1: '#57c5c6', pie2: '#4a5cff', pie3: '#f5a524', pie4: '#8fe3e3', pie5: '#98a0bd',
+      pieStrokeColor: '#0e1120', pieOuterStrokeColor: '#2c3558',
+      quadrant1Fill: '#141830', quadrant2Fill: '#0e1120', quadrant3Fill: '#0e1120', quadrant4Fill: '#141830',
+      quadrantPointFill: '#57c5c6', quadrantInternalBorderStrokeFill: '#2c3558', quadrantExternalBorderStrokeFill: '#3a4262',
+      cScale0: '#57c5c6', cScale1: '#4a5cff', cScale2: '#f5a524', cScale3: '#8fe3e3', cScale4: '#4a5cff', cScale5: '#f5a524',
+      cScaleLabel0: '#06070d', cScaleLabel1: '#ffffff', cScaleLabel2: '#06070d', cScaleLabel3: '#06070d', cScaleLabel4: '#ffffff', cScaleLabel5: '#06070d',
+      stateBkg: '#141830', stateBorder: '#57c5c6', stateTextColor: '#e9ecf5', classText: '#e9ecf5',
+      attributeBackgroundColorOdd: '#0e1120', attributeBackgroundColorEven: '#141830',
+      git0: '#57c5c6', git1: '#4a5cff', git2: '#f5a524', git3: '#8fe3e3', git4: '#4a5cff', git5: '#f5a524', git6: '#57c5c6', git7: '#4a5cff',
+      gitBranchLabel0: '#06070d', gitBranchLabel1: '#ffffff', gitBranchLabel2: '#06070d', gitBranchLabel3: '#06070d',
+      gitBranchLabel4: '#ffffff', gitBranchLabel5: '#06070d', gitBranchLabel6: '#06070d', gitBranchLabel7: '#ffffff',
+      gitCommit0: '#57c5c6', gitCommit1: '#4a5cff', gitCommit2: '#f5a524', gitCommit3: '#8fe3e3', gitCommitColor: '#e9ecf5',
+      tagLabelColor: '#e9ecf5', tagLabelBackground: '#141830', tagLabelBorder: '#3a4262',
+      mindmapBackground: '#0e1120', mindmapTextColor: '#e9ecf5', cEdgeLabelBackground: '#0e1120',
+      timelineText: '#e9ecf5', timelinePrimaryTextColor: '#e9ecf5', sankeyLinkColor: '#4a5cff',
+      xyChart: {
+        backgroundColor: '#0e1120', titleColor: '#e9ecf5',
+        xAxisLabelColor: '#98a0bd', xAxisTitleColor: '#e9ecf5', xAxisTickColor: '#3a4262', xAxisLineColor: '#3a4262',
+        yAxisLabelColor: '#98a0bd', yAxisTitleColor: '#e9ecf5', yAxisTickColor: '#3a4262', yAxisLineColor: '#3a4262',
+        plotColorPalette: '#57c5c6,#4a5cff,#f5a524,#8fe3e3',
+      },
+    },
+    light: {
+      darkMode: false,
+      background: '#ffffff',
+      primaryColor: '#e2f3f3',
+      primaryTextColor: '#111420',
+      primaryBorderColor: '#0c7478',
+      secondaryColor: '#e6e9fa',
+      secondaryTextColor: '#111420',
+      secondaryBorderColor: '#3346d6',
+      tertiaryColor: '#f0f3f9',
+      tertiaryTextColor: '#2d3348',
+      tertiaryBorderColor: '#9aa3ba',
+      lineColor: '#0c7478',
+      textColor: '#111420',
+      edgeLabelBackground: '#ffffff',
+      clusterBkg: '#f5f7fb',
+      clusterBorder: '#c4cbdc',
+      titleColor: '#111420',
+      sectionBkgColor: '#f0f3f9',
+      sectionBkgColor2: '#ffffff',
+      altSectionBkgColor: '#f5f7fb',
+      sectionBkgColorDark: '#e4e8f2',
+      actorBkg: '#f0f3f9',
+      actorBorder: '#0c7478',
+      actorTextColor: '#111420',
+      actorLineColor: '#9aa3ba',
+      signalColor: '#111420',
+      signalTextColor: '#111420',
+      labelBoxBkgColor: '#f0f3f9',
+      labelBoxBorderColor: '#0c7478',
+      labelTextColor: '#111420',
+      loopTextColor: '#111420',
+      activationBkgColor: '#e2f3f3',
+      activationBorderColor: '#0c7478',
+      noteBkgColor: '#fef5e7',
+      noteTextColor: '#4a2c00',
+      noteBorderColor: '#965800',
+      sequenceNumberColor: '#ffffff',
+      gridColor: '#d4dae8',
+      doneTaskBkgColor: '#e4e8f2',
+      doneTaskBorderColor: '#9aa3ba',
+      activeTaskBkgColor: '#e2f3f3',
+      activeTaskBorderColor: '#0c7478',
+      taskBkgColor: '#e6e9fa',
+      taskBorderColor: '#3346d6',
+      taskTextColor: '#111420',
+      taskTextOutsideColor: '#454c63',
+      taskTextDarkColor: '#111420',
+      taskTextLightColor: '#111420',
+      taskTextClickableColor: '#085457',
+      todayLineColor: '#965800',
+      critBkgColor: '#c02920',
+      critBorderColor: '#c02920',
+      pie1: '#0c7478', pie2: '#3346d6', pie3: '#c47600', pie4: '#2b9a9e', pie5: '#616982',
+      pieStrokeColor: '#ffffff', pieOuterStrokeColor: '#c4cbdc',
+      quadrant1Fill: '#f0f3f9', quadrant2Fill: '#ffffff', quadrant3Fill: '#ffffff', quadrant4Fill: '#f0f3f9',
+      quadrantPointFill: '#0c7478', quadrantInternalBorderStrokeFill: '#d4dae8', quadrantExternalBorderStrokeFill: '#9aa3ba',
+      cScale0: '#0c7478', cScale1: '#3346d6', cScale2: '#965800', cScale3: '#2b9a9e', cScale4: '#3346d6', cScale5: '#965800',
+      cScaleLabel0: '#ffffff', cScaleLabel1: '#ffffff', cScaleLabel2: '#ffffff', cScaleLabel3: '#ffffff', cScaleLabel4: '#ffffff', cScaleLabel5: '#ffffff',
+      stateBkg: '#f0f3f9', stateBorder: '#0c7478', stateTextColor: '#111420', classText: '#111420',
+      attributeBackgroundColorOdd: '#ffffff', attributeBackgroundColorEven: '#f0f3f9',
+      git0: '#0c7478', git1: '#3346d6', git2: '#965800', git3: '#2b9a9e', git4: '#3346d6', git5: '#965800', git6: '#0c7478', git7: '#3346d6',
+      gitBranchLabel0: '#ffffff', gitBranchLabel1: '#ffffff', gitBranchLabel2: '#ffffff', gitBranchLabel3: '#ffffff',
+      gitBranchLabel4: '#ffffff', gitBranchLabel5: '#ffffff', gitBranchLabel6: '#ffffff', gitBranchLabel7: '#ffffff',
+      gitCommit0: '#0c7478', gitCommit1: '#3346d6', gitCommit2: '#965800', gitCommit3: '#2b9a9e', gitCommitColor: '#111420',
+      tagLabelColor: '#111420', tagLabelBackground: '#f0f3f9', tagLabelBorder: '#9aa3ba',
+      mindmapBackground: '#ffffff', mindmapTextColor: '#111420', cEdgeLabelBackground: '#ffffff',
+      timelineText: '#111420', timelinePrimaryTextColor: '#111420', sankeyLinkColor: '#3346d6',
+      xyChart: {
+        backgroundColor: '#ffffff', titleColor: '#111420',
+        xAxisLabelColor: '#454c63', xAxisTitleColor: '#111420', xAxisTickColor: '#9aa3ba', xAxisLineColor: '#9aa3ba',
+        yAxisLabelColor: '#454c63', yAxisTitleColor: '#111420', yAxisTickColor: '#9aa3ba', yAxisLineColor: '#9aa3ba',
+        plotColorPalette: '#0c7478,#3346d6,#965800,#2b9a9e',
+      },
+    },
+  };
 
   const fail = (el, message) => {
-    // keep the raw source readable, say what happened, never a silent empty box
     el.classList.add('mermaid-failed');
     el.setAttribute('data-mermaid-error', message);
     const note = document.createElement('p');
@@ -297,9 +479,58 @@ const $$ = (s, c = document) => [...c.querySelectorAll(s)];
     el.insertAdjacentElement('afterend', note);
   };
 
+  const renderAll = async () => {
+    const mermaid = window.mermaid;
+    if (!mermaid || typeof mermaid.initialize !== 'function') {
+      blocks.forEach((el) => fail(el, 'mermaid global missing'));
+      return;
+    }
+
+    const mode = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    const vars = {
+      ...palettes[mode],
+      fontFamily: family,
+      fontSize: '15px',
+      pieTitleTextSize: '20px',
+      pieSectionTextSize: '15px',
+      pieLegendTextSize: '15px',
+      pieOuterStrokeWidth: '1px',
+      pieOpacity: 0.92,
+    };
+
+    mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: 'strict',
+      theme: 'base',
+      fontFamily: family,
+      themeVariables: vars,
+      flowchart: { curve: 'basis', useMaxWidth: true },
+      sequence: { useMaxWidth: true },
+      gantt: { useMaxWidth: true },
+    });
+
+    blocks.forEach((el) => {
+      el.removeAttribute('data-processed');
+      el.classList.remove('mermaid-done', 'mermaid-failed');
+      el.textContent = el.dataset.mermaidSrc || '';
+    });
+
+    try {
+      await mermaid.run({ nodes: blocks, suppressErrors: false });
+      const rendered = blocks.filter((el) => el.querySelector('svg'));
+      if (!rendered.length) throw new Error('no diagram produced an svg');
+      blocks.forEach((el) => {
+        el.classList.add('mermaid-done');
+        el.removeAttribute('data-mermaid-error');
+      });
+    } catch (err) {
+      blocks.forEach((el) => {
+        if (!el.classList.contains('mermaid-done')) fail(el, (err && err.message) || 'render error');
+      });
+    }
+  };
+
   const boot = async () => {
-    // the vendored UMD build defines window.mermaid; loading it costs ~2.7 MB, so only pages
-    // that actually contain a diagram pay for it. Static sites fetch from the same origin.
     try {
       await new Promise((resolve, reject) => {
         const s = document.createElement('script');
@@ -313,206 +544,10 @@ const $$ = (s, c = document) => [...c.querySelectorAll(s)];
       return;
     }
 
-    const mermaid = window.mermaid;
-    if (!mermaid || typeof mermaid.initialize !== 'function') {
-      blocks.forEach((el) => fail(el, 'mermaid global missing'));
-      return;
-    }
-
-    // comprehensive base-theme mapping: every variable the vendored mermaid build reads is
-    // pinned to a site token, so no diagram family falls back to mermaid's light defaults
-    // (that was the bug: actor names, edge labels, pie legends... arrived black on dark).
-    const ground = token('--ground', '#06070d');
-    const panel = token('--panel', '#0c101d');
-    const panel2 = token('--panel-2', '#141830');
-    const ink = token('--ink', '#e9ecf5');
-    const inkDim = token('--ink-dim', '#98a0bd');
-    const accent = token('--accent', '#57c5c6');
-    const accentInk = token('--accent-ink', '#8fe3e3');
-    const lajvard = token('--lajvard', '#4a5cff');
-    const lajvardSoft = token('--lajvard-soft', '#1b2150');
-    const zafaran = token('--zafaran', '#f5a524');
-    const alert = token('--alert', '#ff6b5e');
-    const edge = token('--edge-hi', 'rgb(233 236 245 / 0.30)');
-    const family = token('--family-sans', 'system-ui, sans-serif');
-
-    mermaid.initialize({
-      startOnLoad: false,
-      securityLevel: 'strict',
-      theme: 'base',
-      fontFamily: family,
-      themeVariables: {
-        darkMode: true,
-        background: ground,
-        fontFamily: family,
-        fontSize: '15px',
-
-        // nodes / primary surfaces
-        primaryColor: lajvardSoft,
-        primaryTextColor: ink,
-        primaryBorderColor: accent,
-        secondaryColor: panel2,
-        secondaryTextColor: ink,
-        secondaryBorderColor: accent,
-        tertiaryColor: panel,
-        tertiaryTextColor: inkDim,
-        tertiaryBorderColor: edge,
-
-        // connectors + arrows + labels on lines
-        lineColor: accent,
-        textColor: ink,
-        edgeLabelBackground: panel,
-        clusterBkg: panel,
-        clusterBorder: edge,
-        titleColor: ink,
-        sectionBkgColor: panel2,
-        sectionBkgColor2: panel,
-        altSectionBkgColor: panel,
-        sectionBkgColorDark: panel2,
-
-        // sequence diagrams
-        actorBkg: panel2,
-        actorBorder: accent,
-        actorTextColor: ink,
-        actorLineColor: edge,
-        signalColor: ink,
-        signalTextColor: ink,
-        labelBoxBkgColor: panel2,
-        labelBoxBorderColor: accent,
-        labelTextColor: ink,
-        loopTextColor: ink,
-        activationBkgColor: lajvardSoft,
-        activationBorderColor: accent,
-
-        // notes
-        noteBkgColor: zafaran + '1f',
-        noteTextColor: ink,
-        noteBorderColor: zafaran,
-
-        // sequence numbers /SequenceDiagram
-        sequenceNumberColor: ground,
-
-        // gantt
-        gridColor: edge,
-        doneTaskBkgColor: panel2,
-        doneTaskBorderColor: edge,
-        activeTaskBkgColor: lajvardSoft,
-        activeTaskBorderColor: accent,
-        taskBkgColor: lajvardSoft,
-        taskBorderColor: accent,
-        taskTextColor: ink,
-        taskTextOutsideColor: inkDim,
-        taskTextDarkColor: ink,
-        taskTextLightColor: ink,
-        taskTextClickableColor: accentInk,
-        todayLineColor: zafaran,
-        critBkgColor: alert,
-        critBorderColor: alert,
-
-        // pie / quadrant / journey
-        pie1: accent,
-        pie2: lajvard,
-        pie3: zafaran,
-        pie4: accentInk,
-        pie5: inkDim,
-        pieTitleTextSize: '20px',
-        pieTitleTextColor: ink,
-        pieSectionTextSize: '15px',
-        pieSectionTextColor: ink,
-        pieLegendTextSize: '15px',
-        pieLegendTextColor: ink,
-        pieStrokeColor: ground,
-        pieOuterStrokeWidth: '1px',
-        pieOuterStrokeColor: edge,
-        pieOpacity: 0.9,
-        quadrant1Fill: panel2,
-        quadrant2Fill: panel,
-        quadrant3Fill: panel,
-        quadrant4Fill: panel2,
-        quadrant1TextFill: ink,
-        quadrant2TextFill: ink,
-        quadrant3TextFill: ink,
-        quadrant4TextFill: ink,
-        quadrantPointFill: accent,
-        quadrantPointTextFill: ink,
-        quadrantXAxisTextFill: inkDim,
-        quadrantYAxisTextFill: inkDim,
-        quadrantInternalBorderStrokeFill: edge,
-        quadrantExternalBorderStrokeFill: edge,
-        quadrantTitleFill: ink,
-        journeySection: panel2,
-        journeyTitleColor: ink,
-        cScale0: accent, cScale1: lajvard, cScale2: zafaran,
-        cScale3: accentInk, cScale4: lajvard, cScale5: zafaran,
-        cScaleLabel0: ground, cScaleLabel1: ground, cScaleLabel2: ground,
-        cScaleLabel3: ground, cScaleLabel4: ground, cScaleLabel5: ground,
-
-        // state / class / ER
-        stateBkg: panel2,
-        stateBorder: accent,
-        stateTextColor: ink,
-        classText: ink,
-        attributeBackgroundColorOdd: panel,
-        attributeBackgroundColorEven: panel2,
-
-        // git graph
-        git0: accent, git1: lajvard, git2: zafaran, git3: accentInk,
-        git4: lajvard, git5: zafaran, git6: accent, git7: lajvard,
-        gitBranchLabel0: ground, gitBranchLabel1: ground, gitBranchLabel2: ground,
-        gitBranchLabel3: ground, gitBranchLabel4: ground, gitBranchLabel5: ground,
-        gitBranchLabel6: ground, gitBranchLabel7: ground,
-        gitCommit0: accent, gitCommit1: lajvard, gitCommit2: zafaran, gitCommit3: accentInk,
-        gitCommitColor: ink,
-        tagLabelColor: ink,
-        tagLabelBackground: panel2,
-        tagLabelBorder: edge,
-
-        // mindmap / timeline / sankey / xychart
-        mindmapBackground: ground,
-        mindmapTextColor: ink,
-        cEdgeLabelBackground: panel,
-        timelineText: ink,
-        timelinePrimaryTextColor: ink,
-        sankeyLinkColor: lajvard,
-        xyChart: {
-          backgroundColor: ground,
-          titleColor: ink,
-          xAxisLabelColor: inkDim,
-          xAxisTitleColor: ink,
-          xAxisTickColor: edge,
-          xAxisLineColor: edge,
-          yAxisLabelColor: inkDim,
-          yAxisTitleColor: ink,
-          yAxisTickColor: edge,
-          yAxisLineColor: edge,
-          plotColorPalette: accent + ',' + lajvard + ',' + zafaran + ',' + accentInk,
-        },
-      },
-      flowchart: { curve: 'basis', useMaxWidth: true },
-      sequence: { useMaxWidth: true },
-      gantt: { useMaxWidth: true },
-    });
-
-    try {
-      // v11 API: mermaid.run resolves to void - it rewrites the pre nodes in place.
-      // Destructuring the result throws (the live check caught exactly that; the failure
-      // path did its job). Await it, then verify the DOM gained SVGs before declaring success.
-      await mermaid.run({ nodes: blocks, suppressErrors: false });
-      const rendered = blocks.filter((el) => el.querySelector('svg'));
-      if (!rendered.length) throw new Error('no diagram produced an svg');
-      blocks.forEach((el) => {
-        el.classList.add('mermaid-done');
-        el.removeAttribute('data-mermaid-error');
-      });
-    } catch (err) {
-      // mermaid.run removes/leaves nodes inconsistently on error; be explicit instead
-      blocks.forEach((el) => {
-        if (!el.classList.contains('mermaid-done')) fail(el, (err && err.message) || 'render error');
-      });
-    }
+    await renderAll();
+    window.addEventListener('sb:theme-change', () => { renderAll(); });
   };
 
-  // diagrams are below the fold on most pages; render after first paint, never blocking LCP
   if ('requestIdleCallback' in window) window.requestIdleCallback(boot, { timeout: 1800 });
   else window.setTimeout(boot, 700);
 })();

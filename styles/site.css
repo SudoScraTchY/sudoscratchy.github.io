@@ -63,18 +63,6 @@
   opacity: 0; transition: opacity 900ms var(--e-out);
 }
 .stage[data-scene="live"] canvas { opacity: 1; }
-/* the scanline overlay: keeps text legible over motion */
-.stage::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.5;
-  background: repeating-linear-gradient(
-    180deg, transparent 0 3px, rgb(0 0 0 / 0.16) 3px 4px);
-  mix-blend-mode: multiply;
-}
-.grain {
-  position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0.05;
-  background-image: radial-gradient(rgb(255 255 255 / 0.5) 0.5px, transparent 0.5px);
-  background-size: 3px 3px;
-}
 
 /* ==================================================================== *
  *  COCKPIT - the top instrument bar
@@ -89,39 +77,52 @@
 }
 .cockpit-in {
   max-width: 1440px; margin-inline: auto; padding-inline: clamp(1rem, 4vw, 3rem);
-  display: flex; align-items: center; gap: 1rem;
-  height: 62px;
+  display: flex; align-items: center; gap: 0.75rem;
+  height: 60px;
 }
-.brand { display: flex; align-items: center; gap: 0.7rem; text-decoration: none; flex-shrink: 0; }
-.brand-mark { width: 26px; height: 26px; color: var(--accent); flex-shrink: 0; }
+.brand { display: flex; align-items: center; gap: 0.625rem; text-decoration: none; flex-shrink: 0; }
+.brand-mark { width: 24px; height: 24px; color: var(--accent); flex-shrink: 0; }
 .brand-word {
   font-family: var(--family-mono); font-size: var(--fs-sm); font-weight: 500;
-  letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink);
+  letter-spacing: 0.04em; color: var(--ink);
 }
 .nav { display: flex; align-items: center; gap: 0.25rem; margin-inline-start: auto; }
 .nav a {
-  display: inline-flex; align-items: center; min-height: 40px; padding-inline: 0.7rem;
+  display: inline-flex; align-items: center; min-height: 36px; padding-inline: 0.75rem;
   font-family: var(--family-mono); font-size: var(--fs-xs);
-  letter-spacing: 0.12em; text-transform: uppercase;
+  letter-spacing: 0.02em;
   color: var(--ink-dim); text-decoration: none;
   border-radius: var(--r-2); position: relative;
-  transition: color var(--d-2) var(--e-out);
+  transition: color var(--d-2) var(--e-out), background-color var(--d-2) var(--e-out);
 }
-.nav a:hover { color: var(--ink); }
+.nav a:hover { color: var(--ink); background: var(--accent-soft); }
 .nav a[aria-current="page"] { color: var(--accent); }
 .nav a[aria-current="page"]::after {
-  content: ""; position: absolute; inset-inline: 0.7rem; bottom: 6px; height: 1px;
-  background: var(--accent);
+  content: ""; position: absolute; inset-inline: 0.75rem; bottom: 4px; height: 1.5px;
+  background: var(--accent); border-radius: 1px;
 }
-.cmd-trigger {
-  display: inline-flex; align-items: center; gap: 0.55rem;
-  min-height: 40px; padding-inline: 0.7rem;
-  background: transparent; border: 1px solid var(--edge);
-  color: var(--ink-dim); cursor: pointer;
+.cockpit-actions {
+  display: inline-flex; align-items: center; gap: 0.5rem; margin-inline-start: 0.5rem; flex-shrink: 0;
+}
+.cmd-trigger,
+.icon-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  height: 36px; padding-inline: 0.625rem;
+  background: var(--panel); border: 1px solid var(--edge); border-radius: var(--r-2);
+  color: var(--ink-dim); cursor: pointer; text-decoration: none;
   font-family: var(--family-mono); font-size: var(--fs-xs);
-  transition: color var(--d-2) var(--e-out), border-color var(--d-2) var(--e-out);
+  transition: color var(--d-2) var(--e-out), border-color var(--d-2) var(--e-out), background-color var(--d-2) var(--e-out);
 }
-.cmd-trigger:hover { color: var(--accent); border-color: var(--accent); }
+.icon-btn { width: 36px; padding-inline: 0; }
+.cmd-trigger:hover,
+.icon-btn:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.theme-toggle [data-theme-icon] { display: none; }
+:root[data-theme="light"] .theme-toggle [data-theme-icon="dark"],
+:root:not([data-theme]) .theme-toggle [data-theme-icon="dark"] { display: block; }
+:root[data-theme="dark"] .theme-toggle [data-theme-icon="light"] { display: block; }
+@media (max-width: 899px) {
+  .cockpit-actions { margin-inline-start: auto; }
+}
 .kbd {
   font-family: var(--family-mono); font-size: 10px; line-height: 1;
   padding: 3px 5px; border: 1px solid var(--edge-2); border-radius: var(--r-1);
@@ -140,8 +141,10 @@
 .cmd {
   position: fixed; inset: 0; z-index: 80; display: grid;
   align-items: start; justify-items: center; padding-block-start: 12vh;
-  -webkit-backdrop-filter: blur(6px);
-  background: rgb(3 4 9 / 0.7); backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(8px);
+  background: rgb(17 20 32 / 0.42);
+  background: color-mix(in oklab, var(--ground) 72%, rgb(0 0 0 / 0.25));
+  backdrop-filter: blur(8px);
 }
 .cmd[hidden] { display: none; }
 .cmd-box {
@@ -190,12 +193,12 @@
  *  TYPE + PANEL PRIMITIVES
  * ==================================================================== */
 .eyebrow {
-  display: inline-flex; align-items: center; gap: 0.6rem;
-  font-family: var(--family-mono); font-size: var(--fs-2xs); font-weight: 500;
-  letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-dim);
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  font-family: var(--family-mono); font-size: var(--fs-xs); font-weight: 500;
+  letter-spacing: 0.04em; color: var(--ink-dim);
 }
-.eyebrow > b { color: var(--zafaran); font-weight: 500; }
-.eyebrow::after { content: ""; width: 2.5rem; height: 1px; background: var(--edge-2); }
+.eyebrow > b { color: var(--zafaran); font-weight: 600; font-variant-numeric: tabular-nums; }
+.eyebrow::after { content: ""; width: 2rem; height: 1px; background: var(--edge-2); }
 
 .metric {
   font-family: var(--family-mono); font-variant-numeric: tabular-nums;
@@ -606,7 +609,12 @@ html[data-anim="on"] [data-reveal].is-in { opacity: 1; }
   display: grid;
   place-items: center;
   min-height: 4rem;
-  padding: 0.75rem 0.5rem;
+  padding: 1.5rem 1rem;
+  margin-block: 1.5rem;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-3);
+  box-shadow: var(--el-1);
   overflow-x: auto;
   cursor: default;
 }
@@ -629,24 +637,28 @@ html[data-anim="on"] [data-reveal].is-in { opacity: 1; }
   white-space: pre;
 }
 
-/* css safety net for the rendered diagrams: the themeVariables in site.js carry the palette,
-   these rules catch whatever the vendored build still hard-codes (foreignObject text, flow
-   chart edge labels, swimlane titles...), so no diagram ever ships black-on-dark text */
+/* css safety net for rendered diagrams: keep fonts & labels crisp across both themes */
 .prose pre.mermaid svg { font-family: var(--family-sans) !important; }
-.prose pre.mermaid svg text,
-.prose pre.mermaid svg span,
-.prose pre.mermaid svg p,
-.prose pre.mermaid svg div {
-  font-family: var(--family-sans) !important;
-  fill: var(--ink);
-}
-.prose pre.mermaid svg .edgeLabel rect,
-.prose pre.mermaid svg .edgeLabel p,
-.prose pre.mermaid svg .edgeLabel span,
-.prose pre.mermaid svg .edgeLabel div,
-.prose pre.mermaid svg .labelBkg { background-color: var(--panel); }
 .prose pre.mermaid svg .edgeLabel .label foreignObject,
 .prose pre.mermaid svg .label foreignObject { overflow: visible; }
+.prose pre.mermaid svg .edgeLabel rect,
+.prose pre.mermaid svg .edgeLabel .labelBkg,
+.prose pre.mermaid svg .labelBkg {
+  background-color: var(--panel) !important;
+  fill: var(--panel) !important;
+}
+.prose pre.mermaid svg .edgeLabel span,
+.prose pre.mermaid svg .edgeLabel p,
+.prose pre.mermaid svg .edgeLabel div {
+  color: var(--ink) !important;
+  background-color: var(--panel) !important;
+  padding: 0.1em 0.35em;
+  border-radius: var(--r-1);
+}
+.prose pre.mermaid svg .nodeLabel,
+.prose pre.mermaid svg .cluster-label .nodeLabel {
+  color: var(--ink) !important;
+}
 .prose pre.mermaid svg .actor,
 .prose pre.mermaid svg .noteText,
 .prose pre.mermaid svg .messageText,
@@ -656,19 +668,14 @@ html[data-anim="on"] [data-reveal].is-in { opacity: 1; }
 .prose pre.mermaid svg .sectionTitle,
 .prose pre.mermaid svg .titleText,
 .prose pre.mermaid svg .pieTitleText,
-.prose pre.mermaid svg .slice,
-.prose pre.mermaid svg .legend,
+.prose pre.mermaid svg .legend text,
 .prose pre.mermaid svg .taskText,
 .prose pre.mermaid svg .taskTextOutsideRight,
 .prose pre.mermaid svg .taskTextOutsideLeft { fill: var(--ink) !important; }
 .prose pre.mermaid svg .grid .tick text { fill: var(--ink-dim) !important; }
-.prose pre.mermaid svg .er .entityLabel,
-.prose pre.mermaid svg .er .attributeBoxOdd,
-.prose pre.mermaid svg .er .attributeBoxEven { fill: var(--ink) !important; }
+.prose pre.mermaid svg .er .entityLabel { fill: var(--ink) !important; }
 .prose pre.mermaid svg .er .attributeBoxOdd { fill: var(--panel) !important; }
 .prose pre.mermaid svg .er .attributeBoxEven { fill: var(--panel-2) !important; }
-.prose pre.mermaid svg .cluster-label .nodeLabel { color: var(--ink); }
-.prose pre.mermaid svg .nodeLabel { color: var(--ink); }
 .prose pre.mermaid svg .edgeThickness { stroke: var(--accent); }
 /* -------------------------------------------------------------------- *
  *  COMMENTS (giscus) - the iframe is styled by GitHub; we frame it.
@@ -679,7 +686,7 @@ html[data-anim="on"] [data-reveal].is-in { opacity: 1; }
   border-top: 1px solid var(--edge);
 }
 .comments-frame { max-width: 100%; }
-.comments-frame iframe { width: 100%; border: 0; color-scheme: dark; }
+.comments-frame iframe { width: 100%; border: 0; }
 /* -------------------------------------------------------------------- *
  *  GRAPH - hover label for the 3D knowledge graph (Obsidian-style)
  * -------------------------------------------------------------------- */
@@ -691,8 +698,9 @@ html[data-anim="on"] [data-reveal].is-in { opacity: 1; }
   font-size: var(--fs-2xs);
   letter-spacing: 0.02em;
   color: var(--ink);
-  background: rgb(6 7 13 / 0.82);
-  border: 1px solid var(--edge);
+  background: var(--panel);
+  border: 1px solid var(--edge-2);
+  box-shadow: var(--el-1);
   border-radius: var(--r-1);
   padding: 0.3rem 0.55rem;
   transform: translate(14px, 14px);
@@ -705,7 +713,6 @@ html[data-anim="on"] [data-reveal].is-in { opacity: 1; }
  *  posts = redirecting nodes. Build-style restraint: hairlines, one
  *  accent, generous spacing. The static <ul> fallback serves no-JS.
  * -------------------------------------------------------------------- */
-[data-post-graph] { color-scheme: dark; }
 .graph-stage { inset: 0; }
 .graph-fallback { list-style: none; margin: 0; padding: 1.6rem 1.8rem; display: grid; gap: 0.55rem; }
 .graph-fallback li a { color: var(--ink-dim); text-decoration: none; font-family: var(--family-mono); font-size: var(--fs-2xs); }

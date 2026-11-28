@@ -13,38 +13,50 @@ public sealed class PatVaultService(IJSRuntime js)
 
     private async Task<IJSObjectReference> ModuleAsync()
     {
-        _module ??= await js.InvokeAsync<IJSObjectReference>("import", "./js/patVault.js");
-        return _module;
+        try
+        {
+            _module ??= await js.InvokeAsync<IJSObjectReference>("import", "./js/patVault.js");
+            return _module;
+        }
+        catch (JSException ex)
+        {
+            throw new InvalidOperationException("Failed to load PAT vault JS module.", ex);
+        }
     }
 
     public async Task<bool> HasVaultAsync()
     {
         var m = await ModuleAsync();
-        return await m.InvokeAsync<bool>("hasVault");
+        try { return await m.InvokeAsync<bool>("hasVault"); }
+        catch (JSException) { return false; }
     }
 
     public async Task CreateVaultAsync(string passphrase, string token)
     {
         var m = await ModuleAsync();
-        await m.InvokeVoidAsync("createVault", passphrase, token);
+        try { await m.InvokeVoidAsync("createVault", passphrase, token); }
+        catch (JSException ex) { throw new InvalidOperationException("Failed to create PAT vault.", ex); }
     }
 
     /// <summary>Returns the PAT, or throws on wrong passphrase / corrupt vault.</summary>
     public async Task<string> UnlockAsync(string passphrase)
     {
         var m = await ModuleAsync();
-        return await m.InvokeAsync<string>("unlock", passphrase);
+        try { return await m.InvokeAsync<string>("unlock", passphrase); }
+        catch (JSException ex) { throw new InvalidOperationException("Failed to unlock PAT vault.", ex); }
     }
 
     public async Task LockAsync()
     {
         var m = await ModuleAsync();
-        await m.InvokeVoidAsync("lock");
+        try { await m.InvokeVoidAsync("lock"); }
+        catch (JSException) { }
     }
 
     public async Task DestroyVaultAsync()
     {
         var m = await ModuleAsync();
-        await m.InvokeVoidAsync("destroyVault");
+        try { await m.InvokeVoidAsync("destroyVault"); }
+        catch (JSException) { }
     }
 }

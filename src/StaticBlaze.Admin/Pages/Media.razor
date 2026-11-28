@@ -73,6 +73,12 @@ else
         _assets = await MediaSvc.ListAssetsAsync();
     }
 
-    private Task CopyMarkdown(string fileName) =>
-        JS.InvokeVoidAsync("navigator.clipboard.writeText", MediaService.MarkdownFor(fileName, Config.SiteUrl)).AsTask();
+    private async Task CopyMarkdown(string fileName)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", MediaService.MarkdownFor(fileName, Config.SiteUrl));
+        }
+        catch (JSException) { }
+    }
 }

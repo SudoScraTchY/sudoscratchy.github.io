@@ -24,6 +24,18 @@ var cssPath = GetArg(args, "--css");
 var content = await ContentStore.LoadAsync(contentDir);
 ContentValidator.EnsureValid(content);
 var site = content.Site;
+if (string.IsNullOrWhiteSpace(site.GithubUrl))
+{
+    var appSettingsPath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(contentDir)) ?? ".", "src", "StaticBlaze.Admin", "wwwroot", "appsettings.json");
+    if (File.Exists(appSettingsPath))
+    {
+        using var doc = JsonDocument.Parse(await File.ReadAllTextAsync(appSettingsPath));
+        if (doc.RootElement.TryGetProperty("Github", out var gh) && gh.TryGetProperty("Owner", out var owner) && owner.GetString() is { Length: > 0 } ownerStr)
+            site.GithubUrl = $"https://github.com/{ownerStr}";
+    }
+    if (string.IsNullOrWhiteSpace(site.GithubUrl) && content.FindAuthor(site.DefaultAuthor)?.Social.TryGetValue("github", out var handle) == true && !string.IsNullOrWhiteSpace(handle))
+        site.GithubUrl = handle.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? handle : $"https://github.com/{handle}";
+}
 var manifest = ManifestBuilder.Build(content);
 var search = SearchIndexBuilder.Build(content);
 var posts = content.PublishedPosts.ToList();
@@ -266,13 +278,14 @@ await WritePageAsync("404.html", Render<NotFoundPage>(new Dictionary<string, obj
     ["Site"] = site,
 }));
 
-// ----- machine artifacts -----
-await File.WriteAllTextAsync(Path.Combine(outDir, "manifest.json"), JsonSerializer.Serialize(manifest, StaticBlazeJson.Options));
-await File.WriteAllTextAsync(Path.Combine(outDir, "search-index.json"), JsonSerializer.Serialize(search, StaticBlazeJson.Options));
-await File.WriteAllTextAsync(Path.Combine(outDir, "rss.xml"), Feeds.Rss(site, manifest));
-await File.WriteAllTextAsync(Path.Combine(outDir, "atom.xml"), Feeds.Atom(site, manifest));
-await File.WriteAllTextAsync(Path.Combine(outDir, "sitemap.xml"), Feeds.Sitemap(site, manifest));
-await File.WriteAllTextAsync(Path.Combine(outDir, "robots.txt"), $"User-agent: *\nAllow: /\n\nSitemap: {site.Url.TrimEnd('/')}/sitemap.xml\n");
+// ----- machine artifacts (written concurrently with .NET 11 runtime-async) -----
+await Task.WhenAll(
+    File.WriteAllTextAsync(Path.Combine(outDir, "manifest.json"), JsonSerializer.Serialize(manifest, StaticBlazeJson.Options)),
+    File.WriteAllTextAsync(Path.Combine(outDir, "search-index.json"), JsonSerializer.Serialize(search, StaticBlazeJson.Options)),
+    File.WriteAllTextAsync(Path.Combine(outDir, "rss.xml"), Feeds.Rss(site, manifest)),
+    File.WriteAllTextAsync(Path.Combine(outDir, "atom.xml"), Feeds.Atom(site, manifest)),
+    File.WriteAllTextAsync(Path.Combine(outDir, "sitemap.xml"), Feeds.Sitemap(site, manifest)),
+    File.WriteAllTextAsync(Path.Combine(outDir, "robots.txt"), $"User-agent: *\nAllow: /\n\nSitemap: {site.Url.TrimEnd('/')}/sitemap.xml\n"));
 
 // ----- static assets: content assets, fonts, visitor js, vendored libraries -----
 CopyDirectory(Path.Combine(contentDir, "assets"), Path.Combine(outDir, "assets"));

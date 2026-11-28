@@ -18,28 +18,21 @@ public static class ContentStore
         var site = await LoadJson<SiteConfig>(Path.Combine(contentRoot, "site.json"), ct) ?? new SiteConfig();
         if (Uri.TryCreate(site.Url, UriKind.Absolute, out var siteUri))
             site.BasePath = siteUri.AbsolutePath.TrimEnd('/');
-        var authors = new List<AuthorRecord>();
         var authorsDir = Path.Combine(contentRoot, "authors");
-        if (Directory.Exists(authorsDir))
-        {
-            foreach (var file in Directory.EnumerateFiles(authorsDir, "*.json").Order())
-                if (await LoadJson<AuthorRecord>(file, ct) is { } a)
-                    authors.Add(a);
-        }
+        var authorFiles = Directory.Exists(authorsDir)
+            ? Directory.EnumerateFiles(authorsDir, "*.json").Order().ToArray()
+            : [];
+        var loadedAuthors = await Task.WhenAll(authorFiles.Select(file => LoadJson<AuthorRecord>(file, ct)));
+        var authors = loadedAuthors.Where(static a => a is not null).Cast<AuthorRecord>().ToList();
 
         var tags = await LoadJson<List<TaxonomyTerm>>(Path.Combine(contentRoot, "taxonomy", "tags.json"), ct) ?? [];
         var categories = await LoadJson<List<TaxonomyTerm>>(Path.Combine(contentRoot, "taxonomy", "categories.json"), ct) ?? [];
 
-        var posts = new List<Post>();
         var postsDir = Path.Combine(contentRoot, "posts");
-        if (Directory.Exists(postsDir))
-        {
-            foreach (var file in Directory.EnumerateFiles(postsDir, "*.md").Order())
-            {
-                ct.ThrowIfCancellationRequested();
-                posts.Add(await LoadPostAsync(file, ct));
-            }
-        }
+        var postFiles = Directory.Exists(postsDir)
+            ? Directory.EnumerateFiles(postsDir, "*.md").Order().ToArray()
+            : [];
+        var posts = (await Task.WhenAll(postFiles.Select(file => LoadPostAsync(file, ct)))).ToList();
 
         return new LoadedContent(contentRoot, site, authors, tags, categories, posts);
     }

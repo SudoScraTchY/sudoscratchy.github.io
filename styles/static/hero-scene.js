@@ -56,6 +56,7 @@ const FRAG = `
   uniform vec2 uMouse;
   uniform vec3 uColA;
   uniform vec3 uColB;
+  uniform float uLight;
   varying vec2 vUv;
 
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
@@ -99,7 +100,7 @@ const FRAG = `
     // keep the field off the very top so the cockpit nav stays quiet
     col *= smoothstep(0.02, 0.3, uv.y) * 0.85 + 0.15;
     float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-    float a = clamp(lum * 2.2, 0.0, 0.9);
+    float a = uLight > 0.5 ? clamp((rib * 0.14 + core * 0.18), 0.0, 0.28) : clamp(lum * 2.2, 0.0, 0.9);
     // dither against banding on wide gradients
     col += (hash(uv * uRes + fract(uTime)) - 0.5) / 160.0;
     gl_FragColor = vec4(col, a);
@@ -131,7 +132,14 @@ async function boot() {
     uMouse: { value: new THREE.Vector2(0, 0) },
     uColA: { value: new THREE.Vector3(...tokenVec3(css, '--lajvard', [0.29, 0.36, 1])) },
     uColB: { value: new THREE.Vector3(...tokenVec3(css, '--accent', [0.34, 0.77, 0.78])) },
+    uLight: { value: document.documentElement.getAttribute('data-theme') === 'dark' ? 0.0 : 1.0 },
   };
+  window.addEventListener('sb:theme-change', (e) => {
+    const c = getComputedStyle(document.documentElement);
+    uniforms.uColA.value.set(...tokenVec3(c, '--lajvard', [0.29, 0.36, 1]));
+    uniforms.uColB.value.set(...tokenVec3(c, '--accent', [0.34, 0.77, 0.78]));
+    uniforms.uLight.value = e?.detail?.theme === 'dark' ? 0.0 : 1.0;
+  });
 
   let renderer;
   try {

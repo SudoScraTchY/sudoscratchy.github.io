@@ -31,6 +31,10 @@ public sealed class SiteConfig
     /// <summary>Path prefix when hosted under a subpath (e.g. "/StaticBlaze" for
     /// user.github.io/repo). Derived from <see cref="Url"/> at load time; empty for root hosting.</summary>
     public string BasePath { get; set; } = "";
+
+    /// <summary>GitHub profile or repository URL for the header quick-link icon.
+    /// Resolved from site.json, admin appsettings.json (Github.Owner), or the default author's social.github.</summary>
+    public string? GithubUrl { get; set; }
 }
 
 /// <summary>Contact form transport. When Endpoint is blank the form validates and says so honestly.</summary>

@@ -142,8 +142,16 @@
     {
         if (firstRender && _loadError is null)
         {
-            var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/adminEditor.js");
-            _editor = await module.InvokeAsync<IJSObjectReference>("initEditor", _editorHost, DotNetObjectReference.Create(this), _body);
+            try
+            {
+                var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/adminEditor.js");
+                _editor = await module.InvokeAsync<IJSObjectReference>("initEditor", _editorHost, DotNetObjectReference.Create(this), _body);
+            }
+            catch (JSException ex)
+            {
+                _loadError = $"Editor failed to initialize: {ex.Message}";
+                StateHasChanged();
+            }
         }
     }
 
