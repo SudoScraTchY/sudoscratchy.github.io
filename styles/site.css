@@ -659,7 +659,8 @@ html[data-anim="on"] [data-reveal].is-in { opacity: 1; }
 .prose pre.mermaid svg .cluster-label .nodeLabel {
   color: var(--ink) !important;
 }
-.prose pre.mermaid svg .actor,
+.prose pre.mermaid svg text.actor,
+.prose pre.mermaid svg .actor tspan,
 .prose pre.mermaid svg .noteText,
 .prose pre.mermaid svg .messageText,
 .prose pre.mermaid svg .loopText,
